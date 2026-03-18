@@ -1,0 +1,351 @@
+<?xml version="1.0" encoding="UTF-8"?><sqlb_project><db path="dbSystemHotel.db" readonly="0" foreign_keys="1" case_sensitive_like="0" temp_store="0" wal_autocheckpoint="1000" synchronous="2"/><attached/><window><main_tabs open="structure browser pragmas query" current="0"/></window><tab_structure><column_width id="0" width="300"/><column_width id="1" width="0"/><column_width id="2" width="100"/><column_width id="3" width="4112"/><column_width id="4" width="0"/><expanded_item id="0" parent="1"/><expanded_item id="1" parent="1"/><expanded_item id="2" parent="1"/><expanded_item id="3" parent="1"/></tab_structure><tab_browse><table title="sqlite_sequence" custom_title="0" dock_id="1" table="4,15:mainsqlite_sequence"/><dock_state state="000000ff00000000fd00000001000000020000000000000000fc0100000001fb000000160064006f0063006b00420072006f00770073006500310100000000ffffffff0000011e00ffffff000000000000000000000004000000040000000800000008fc00000000"/><default_encoding codec=""/><browse_table_settings/></tab_browse><tab_sql><sql name="SQL 1*">CREATE TABLE &quot;system_log&quot;(
+     &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT, 
+     &quot;fecha&quot; DATE NOT NULL,
+     &quot;message&quot;  TEXT NOT NULL
+);
+
+CREATE TABLE &quot;tipo_habitacion&quot;(
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT, 
+    &quot;nombre&quot; TEXT NOT NULL,
+    &quot;descripcion&quot; TEXT
+);
+
+
+CREATE TABLE &quot;habitaciones&quot;(
+  &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+  &quot;nombre&quot; TEXT NOT NULL,
+  &quot;id_tipoHabitacion&quot; INTEGER NOT NULL,
+
+  FOREIGN key(&quot;id_tipoHabitacion&quot;)
+  REFERENCES &quot;tipo_habitacion&quot;(&quot;id&quot;)
+
+  ON DELETE CASCADE
+  ON UPDATE CASCADE
+);
+
+
+CREATE TABLE &quot;clientes&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;nombre&quot; TEXT NOT NULL,
+    &quot;numeroTelefono&quot; TEXT,
+    &quot;ci&quot; TEXT UNIQUE, -- Cédula de Identidad debe ser única
+    &quot;ciudad&quot; TEXT,
+    -- 'empresa' es opcional (puede ser NULL)
+    &quot;empresa&quot; TEXT
+);
+
+CREATE TABLE &quot;monedas&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;nombre&quot; TEXT NOT NULL UNIQUE,
+    &quot;codigo&quot; TEXT NOT NULL UNIQUE, -- Código ISO de la moneda (USD, EUR, VES, etc.)
+    &quot;simbolo&quot; TEXT NOT NULL UNIQUE, -- Código ISO de la moneda (USD, EUR, VES, etc.)
+    -- Campo booleano para identificar la moneda base (1=True, 0=False)
+    &quot;base&quot; INTEGER NOT NULL DEFAULT 0 
+);
+
+CREATE TABLE &quot;tiposTasa&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;nombre&quot; TEXT NOT NULL UNIQUE,
+    &quot;descripcion&quot; TEXT
+);
+
+CREATE TABLE &quot;tasas_cambio&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- id_moneda_base y id_moneda_convertida referencian la tabla &quot;monedas&quot;
+    &quot;id_moneda_base&quot; INTEGER NOT NULL, 
+    &quot;id_moneda_convertida&quot; INTEGER NOT NULL,
+    -- id_tipoTasa referencia la tabla &quot;tiposTasa&quot;
+    &quot;id_tipoTasa&quot; INTEGER NOT NULL, 
+    
+    &quot;tasa&quot; REAL NOT NULL, -- Uso de REAL para el valor decimal de la tasa
+    &quot;fecha&quot; DATE NOT NULL,
+    
+    -- Definición de Llaves Foráneas
+    FOREIGN KEY(&quot;id_moneda_base&quot;) 
+        REFERENCES &quot;monedas&quot;(&quot;id&quot;)
+        ON DELETE CASCADE,
+        
+    FOREIGN KEY(&quot;id_moneda_convertida&quot;) 
+        REFERENCES &quot;monedas&quot;(&quot;id&quot;)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY(&quot;id_tipoTasa&quot;) 
+        REFERENCES &quot;tiposTasa&quot;(&quot;id&quot;)
+        ON DELETE CASCADE
+
+);
+
+CREATE TABLE &quot;precios&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;IdTipoHabitacion&quot; INTEGER NOT NULL,
+    &quot;cantidad&quot; REAL NOT NULL, -- Asumo que 'Cantidad' es el precio con decimales
+    
+    -- Definición de Llave Foránea (Asumiendo que existe la tabla &quot;tipo_habitacion&quot;)
+    FOREIGN KEY(&quot;IdTipoHabitacion&quot;) 
+        REFERENCES &quot;tipo_habitacion&quot;(&quot;id&quot;)
+        ON DELETE CASCADE
+);
+
+
+CREATE TABLE &quot;tipoPago&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;nombre&quot; TEXT NOT NULL,
+    &quot;moneda&quot; INTEGER NOT NULL,        -- Llave foránea a la tabla 'monedas'
+    FOREIGN KEY(&quot;moneda&quot;) 
+        REFERENCES &quot;monedas&quot;(&quot;id&quot;)
+        ON DELETE RESTRICT
+);
+
+
+CREATE TABLE &quot;pagos&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;tipoPago&quot; INTEGER NOT NULL,         -- LLAVE FORANEA
+    &quot;cantidad&quot; REAL NOT NULL,         -- Uso de REAL para el valor decimal
+    &quot;fecha&quot; DATETIME NOT NULL,        -- Fecha y hora del pago
+    &quot;referencia&quot; TEXT,                -- Puede ser NULL
+    FOREIGN KEY(&quot;tipoPago&quot;) 
+        REFERENCES &quot;tipoPago&quot;(&quot;id&quot;)
+        ON DELETE RESTRICT
+);
+
+
+
+CREATE TABLE &quot;rentaHabitacion&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;idCliente&quot; INTEGER NOT NULL,
+    &quot;idHabitacion&quot; INTEGER NOT NULL,
+    &quot;fechaEntrada&quot; DATETIME NOT NULL,
+    &quot;fechaSalida&quot; DATETIME NOT NULL,
+    &quot;id_pago&quot; INTEGER,                  -- Puede ser NULL hasta que se complete el pago
+    &quot;activo&quot; INTEGER NOT NULL DEFAULT 1,  -- Booleano: 1 (True) para activo, 0 (False) para inactivo
+    &quot;nota&quot; TEXT,
+    
+    FOREIGN KEY(&quot;idCliente&quot;) 
+        REFERENCES &quot;clientes&quot;(&quot;id&quot;)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY(&quot;idHabitacion&quot;) 
+        REFERENCES &quot;habitaciones&quot;(&quot;id&quot;)
+        ON DELETE RESTRICT,
+        
+    FOREIGN KEY(&quot;id_pago&quot;) 
+        REFERENCES &quot;pagos&quot;(&quot;id&quot;)
+        ON DELETE SET NULL -- Si el registro del pago se borra, la renta puede existir sin él.
+);
+
+CREATE TABLE &quot;reservacion&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;idRentaHabitacion&quot; INTEGER, 
+    -- Estado de la reserva: 'activa', 'caducada', 'completada'
+    &quot;estado&quot; TEXT NOT NULL, 
+    
+    FOREIGN KEY(&quot;idRentaHabitacion&quot;) 
+        REFERENCES &quot;rentaHabitacion&quot;(&quot;id&quot;)
+        ON DELETE SET NULL 
+);
+
+CREATE TABLE &quot;mantenimiento&quot; (
+    &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+    &quot;id_habitacion&quot; INTEGER NOT NULL,
+    &quot;fecha_inicio&quot; DATE NOT NULL,
+    &quot;fecha_final&quot; DATE NOT NULL,
+    &quot;descripcion&quot; TEXT NOT NULL, 
+
+    
+    FOREIGN KEY(&quot;id_habitacion&quot;) 
+        REFERENCES &quot;habitaciones&quot;(&quot;id&quot;)
+        ON DELETE CASCADE,
+        
+    -- Restricción para asegurar que no haya dos estados diferentes para la misma habitación 
+    -- en la misma fecha de inicio y final (si el periodo fuera estricto)
+    UNIQUE (&quot;id_habitacion&quot;, &quot;fecha_inicio&quot;, &quot;fecha_final&quot;)
+);
+
+CREATE TABLE &quot;pisos&quot;(
+      &quot;id&quot; INTEGER PRIMARY KEY AUTOINCREMENT,
+      &quot;nombre&quot;  TEXT NOT NULL, 
+      &quot;descripcion&quot; TEXT
+
+);
+
+
+CREATE TABLE &quot;posicionHabitaciones&quot; (
+    -- La llave primaria será la ID de la habitación, garantizando que cada habitación 
+    -- solo tenga una posición.
+    &quot;id_habitacion&quot; INTEGER PRIMARY KEY, 
+    &quot;posicion_x&quot; INTEGER NOT NULL,
+    &quot;posicion_y&quot; INTEGER NOT NULL,
+    &quot;piso&quot; INTEGER NOT NULL,
+
+    FOREIGN KEY(&quot;id_habitacion&quot;) 
+        REFERENCES &quot;habitaciones&quot;(&quot;id&quot;)
+        ON DELETE CASCADE
+        
+    FOREIGN KEY(&quot;piso&quot;) 
+        REFERENCES &quot;pisos&quot;(&quot;id&quot;)
+        ON DELETE CASCADE
+);
+
+
+
+
+-- INGRESO DE DATOS para hostal
+
+-- monedas
+INSERT INTO &quot;monedas&quot; (&quot;nombre&quot;, &quot;codigo&quot;, &quot;simbolo&quot;, &quot;base&quot;) 
+        VALUES (&quot;Dolar&quot;, &quot;USD&quot;, &quot;$&quot;, 1);
+INSERT INTO &quot;monedas&quot; (&quot;nombre&quot;, &quot;codigo&quot;, &quot;simbolo&quot;, &quot;base&quot;) 
+        VALUES (&quot;Bolivares&quot;, &quot;BS&quot;, &quot;VES&quot;, 0);
+--tipo de pago
+
+INSERT INTO &quot;tipoPago&quot; (&quot;nombre&quot;, &quot;moneda&quot;) 
+        VALUES (&quot;BS&quot;, 2);
+INSERT INTO &quot;tipoPago&quot; (&quot;nombre&quot;, &quot;moneda&quot;) 
+        VALUES (&quot;Pago Movil&quot;, 2);
+INSERT INTO &quot;tipoPago&quot; (&quot;nombre&quot;, &quot;moneda&quot;) 
+        VALUES (&quot;Transferencia&quot;, 2);
+INSERT INTO &quot;tipoPago&quot; (&quot;nombre&quot;, &quot;moneda&quot;) 
+        VALUES (&quot;Zelle&quot;, 1);
+INSERT INTO &quot;tipoPago&quot; (&quot;nombre&quot;, &quot;moneda&quot;) 
+        VALUES (&quot;Divisas&quot;, 1);
+--TIPO TASA
+
+INSERT INTO &quot;tiposTasa&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Dolar BCV&quot;, &quot;Dolar oficial emitido por el banco central de Venezuela&quot;);
+INSERT INTO &quot;tiposTasa&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Dolar_Paralelo&quot;, &quot;Dolar de venta en la calle&quot;);
+
+
+
+
+
+-- tipos de habitaciones
+INSERT INTO &quot;tipo_habitacion&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Matrimonial&quot;, &quot;Habitacion sencilla con una cama matrimonial&quot;);
+
+INSERT INTO &quot;tipo_habitacion&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Doble&quot;, &quot;Habitacion  con dos camas matrimoniales&quot;);
+
+INSERT INTO &quot;tipo_habitacion&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Triple&quot;, &quot;Habitacion con tres camas individuales&quot;);
+
+INSERT INTO &quot;tipo_habitacion&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Suit&quot;, &quot;Habitacion  de lujo con mas espacio y un escritorio&quot;);
+
+INSERT INTO &quot;tipo_habitacion&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;ApartaHotel&quot;, &quot;Apartament pequeño, equipado con cocina y sala destar&quot;);
+
+INSERT INTO &quot;tipo_habitacion&quot; (&quot;nombre&quot;, &quot;descripcion&quot;) 
+        VALUES (&quot;Sala de Conferencia&quot;, &quot;Sala de conferencia con 10 sillas y un baño&quot;);
+
+
+--Habitaciones
+
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;101&quot;, 6);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;102&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;103&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;104&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;105&quot;, 2);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;106&quot;, 2);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;107&quot;, 2);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;108&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;109&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;110&quot;, 1);    
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;111&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;112&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;113&quot;, 1);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;114&quot;, 2);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;115&quot;, 4);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;116&quot;, 3);
+    INSERT INTO &quot;habitaciones&quot; (&quot;nombre&quot;, &quot;id_tipoHabitacion&quot;) 
+        VALUES (&quot;2&quot;, 5);
+
+    -- PISOS
+
+
+    INSERT INTO &quot;pisos&quot; (&quot;nombre&quot;,  &quot;descripcion&quot;)
+    VALUES (&quot;uno&quot;, &quot;Primer piso. Habitaciones Hoteleras&quot;);
+
+     INSERT INTO &quot;pisos&quot; (&quot;nombre&quot;,  &quot;descripcion&quot;)
+    VALUES (&quot;dos&quot;, &quot;Segund piso. Aparta Hoteles&quot;);
+
+--pocisiones de habitaciones
+
+-- x es la final
+-- y la colummna
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (6, 1,1, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (5, 2,1, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (4, 3,1, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (3, 4,1, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (2, 5,1, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (1, 6,1, 1);
+
+
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot; , &quot;piso&quot;)
+    VALUES (11, 5,3, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot; , &quot;piso&quot;)
+    VALUES (10, 4,3, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (9, 3,3, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (8, 2,3, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (7, 1,3, 1);
+
+
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (12, 1, 6, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (13, 2, 6, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (14, 3, 8, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (15, 2, 8, 1);
+INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (16, 1, 8, 1);
+
+    INSERT INTO &quot;posicionHabitaciones&quot; ( &quot;id_habitacion&quot;,  &quot;posicion_x&quot;,  &quot;posicion_y&quot;, &quot;piso&quot;)
+    VALUES (17, 8, 8, 2);
+
+
+--precios base
+
+INSERT INTO precios (IdTipoHabitacion, cantidad) 
+	VALUES (1, 10);
+INSERT INTO precios (IdTipoHabitacion, cantidad) 
+	VALUES (2, 20);
+INSERT INTO precios (IdTipoHabitacion, cantidad) 
+	VALUES (3, 30);
+INSERT INTO precios (IdTipoHabitacion, cantidad) 
+	VALUES (4, 40);
+INSERT INTO precios (IdTipoHabitacion, cantidad) 
+	VALUES (5, 50);
+INSERT INTO precios (IdTipoHabitacion, cantidad) 
+	VALUES (6, 60);
+
+
+--monto de base de la tasa
+    INSERT INTO &quot;tasas_cambio&quot; (&quot;id_moneda_base&quot;, &quot;id_moneda_convertida&quot;,  &quot;id_tipoTasa&quot;, &quot;tasa&quot;, &quot;fecha&quot;) 
+        VALUES (1, 2, 1, 250, &quot;2020-01-01 00:00:00&quot;);</sql><current_tab id="0"/></tab_sql></sqlb_project>
